@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MOTHRA MCGG S8 V2</title>
+<style>
+*{box-sizing:border-box}
+body{background:#0b0b16;color:white;font-family:Arial;margin:0;padding:20px}
+main{max-width:950px;margin:auto}
+header,section{background:#19182b;border:1px solid #59457c;border-radius:14px;padding:18px;margin-bottom:15px}
+h1,h2{color:#c49cff}
+input,select,textarea,button{background:#10101e;color:white;border:1px solid #59457c;border-radius:6px;padding:10px;width:100%;margin:5px 0}
+button{background:#8052d7;cursor:pointer}
+.player{background:#25203a;padding:12px;margin:10px 0;border-radius:8px}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px}
+table{width:100%;border-collapse:collapse}
+td,th{padding:8px;border-bottom:1px solid #444;text-align:left}
+</style>
+</head>
+
+<body>
+<main>
+<header>
+<small>MOTHRA INTELLIGENCE</small>
+<h1>MCGG SMART ASSISTANT</h1>
+<p>SEASON 8 • VERSION 2.0</p>
+</header>
+
+<section>
+<h2>01 / LOBBY TRACKER</h2>
+<label>Ronde</label>
+<input id="round" type="number" value="1">
+<p id="tracked"></p>
+<div id="players"></div>
+</section>
+
+<section>
+<h2>02 / ANALISIS LOBBY</h2>
+<button onclick="analyze()">ANALISIS</button>
+<div id="analysis">Isi data pemain terlebih dahulu.</div>
+</section>
+
+<section>
+<h2>03 / KALKULATOR GOLD</h2>
+<label>Gold sekarang</label>
+<input id="gold" type="number" value="20">
+<label>Pengeluaran</label>
+<input id="expense" type="number" value="5">
+<button onclick="calculate()">HITUNG</button>
+<h1 id="remaining">15 Gold</h1>
+</section>
+
+<section>
+<h2>04 / DATABASE HERO</h2>
+<input id="search" placeholder="Cari hero...">
+<div id="heroes"></div>
+</section>
+
+<section>
+<h2>05 / DATABASE SYNERGY</h2>
+<div id="synergies"></div>
+</section>
+
+<section>
+<h2>06 / CATATAN STRATEGI</h2>
+<textarea id="notes" rows="5"></textarea>
+</section>
+
+<section>
+<button onclick="save()">SIMPAN DATA</button>
+<button onclick="resetData()">RESET LOBBY</button>
+</section>
+</main>
+
+<script>
+const heroGroups={
+1:["Angela","Cici","Grock","Jawhead","Leo","Uranus","Vale","Wendy"],
+2:["Harley","Helcurt","Hylos","Irithel","Juvia","Lapu-Lapu","Masha","Miya","Selena","Yi Sun-shin","Zhuxin"],
+3:["Aldous","Barbiel","Bruno","Edith","Erza","Hilda","Johnson","Kadita","Karina","Kupa","Mathilda","Valir"],
+4:["Argus","Atlas","Eudora","Gray","Kimmy","Leomord","Ling","Lolita","Lucy","Pharsa","Sora","Yu Zhong"],
+5:["Balmond","Bane","Fanny","Gatotkaca","Melissa","Moskov","Nana","Natsu","Popol","Terizla","Thamuz","Valentina"],
+7:["Alpha"]
+};
+
+const synergyData={
+FACTION:{
+"FAIRY TAIL":[2,4,6,10],
+"Titan":[2,4,6,10],
+"Frostrider":[2,4,6],
+"Dawnbringer":[2,4,6,10],
+"Dragonslayer":[2,4,6],
+"SPECTRE":[2,4,6,11],
+"Echomancer":[2,4,6,10],
+"Starbelle":[2,4,6,10],
+"Shadeweaver":[2,3],
+"Mistbender":[1,3],
+"Chrono Wanderer":[1]
+},
+ROLE:{
+"Bruiser":[2,4,6],
+"Dauntless":[2,4,6],
+"Defender":[2,4,6],
+"Weapon Master":[2,4,6],
+"Deadeye":[2,4,6],
+"Scavenger":[2,3],
+"Swiftblade":[2,4,6],
+"Stargazer":[2,4,6],
+"Phasewarper":[2,3],
+"Mage":[2,4,6]
+}
+};
+
+let players=Array.from({length:8},(_,i)=>({
+name:i===0?"MOTHRA":"PLAYER "+(i+1),
+faction:"",
+role:"",
+hero:"",
+stars:"1",
+note:""
+}));
+
+const $=id=>document.getElementById(id);
+
+function options(items){
+return '<option value="">Belum diketahui</option>'+
+items.map(x=>'<option value="'+x+'">'+x+'</option>').join("");
+}
+
+function save(){
+localStorage.setItem("mothra_s8_v2",JSON.stringify({
+players,
+round:$("round").value,
+gold:$("gold").value,
+expense:$("expense").value,
+notes:$("notes").value
+}));
+}
+
+function load(){
+try{
+let d=JSON.parse(localStorage.getItem("mothra_s8_v2"));
+if(!d)return;
+if(d.players?.length===8)players=d.players;
+["round","gold","expense","notes"].forEach(k=>{
+if(d[k]!=null)$(k).value=d[k];
+});
+}catch(e){}
+}
+
+function renderPlayers(){
+$("players").innerHTML="";
+
+players.forEach((p,i)=>{
+let card=document.createElement("div");
+card.className="player";
+
+card.innerHTML=`
+<strong>PLAYER ${i+1}</strong>
+<input class="name" placeholder="Nama pemain">
+<div class="fields">
+
+<label>Faction
+<select class="faction">
+${options(Object.keys(synergyData.FACTION))}
+</select></label>
+
+<label>Role
+<select class="role">
+${options(Object.keys(synergyData.ROLE))}
+</select></label>
+
+<label>Hero utama
+<select class="hero">
+${options(Object.entries(heroGroups).flatMap(([g,hs])=>hs.map(h=>h+" ("+g+" Gold)")))}
+</select></label>
+
+<label>Bintang
+<select class="stars">
+<option value="1">1 Bintang</option>
+<option value="2">2 Bintang</option>
+<option value="3">3 Bintang</option>
+</select></label>
+
+<label>Catatan
+<input class="note" placeholder="Strategi lawan">
+</label>
+</div>`;
+
+["name","faction","role","hero","stars","note"].forEach(k=>{
+let e=card.querySelector("."+k);
+e.value=p[k]||"";
+e.oninput=()=>{
+p[k]=e.value;
+stats();
+save();
+};
+});
+
+$("players").append(card);
+});
+
+stats();
+}
+
+function stats(){
+$("tracked").textContent="Terpantau: "+
+players.filter(p=>p.hero||p.faction||p.role).length+"/8";
+}
+
+function analyze(){
+$("analysis").innerHTML="";
+let list=players.filter(p=>p.hero||p.faction||p.role);
+
+if(!list.length){
+$("analysis").textContent="Belum ada data pemain.";
+return;
+}
+
+list.forEach(p=>{
+let d=document.createElement("p");
+d.textContent=[
+p.name,
+p.hero||"?",
+p.faction||"?",
+p.role||"?",
+p.stars+" Bintang",
+p.note||"-"
+].join(" | ");
+
+$("analysis").append(d);
+});
+}
+
+function calculate(){
+$("remaining").textContent=
+(Number($("gold").value)-Number($("expense").value))+" Gold";
+save();
+}
+
+function showHeroes(){
+let q=$("search").value.toLowerCase();
+
+$("heroes").innerHTML=
+"<table><tr><th>Gold</th><th>Hero</th></tr>"+
+Object.entries(heroGroups)
+.flatMap(([g,hs])=>hs
+.filter(h=>h.toLowerCase().includes(q))
+.map(h=>"<tr><td>"+g+"</td><td>"+h+"</td></tr>")
+).join("")+"</table>";
+}
+
+function showSynergies(){
+$("synergies").innerHTML=
+Object.entries(synergyData).map(([c,group])=>
+"<h3>"+c+"</h3><table>"+
+Object.entries(group).map(([n,l])=>
+"<tr><td>"+n+"</td><td>"+l.join(" / ")+"</td></tr>"
+).join("")+"</table>"
+).join("");
+}
+
+function resetData(){
+if(confirm("Hapus semua data lobby?")){
+localStorage.removeItem("mothra_s8_v2");
+location.reload();
+}
+}
+
+["round","gold","expense","notes"].forEach(k=>{
+$(k).addEventListener("input",save);
+});
+
+$("search").oninput=showHeroes;
+
+load();
+renderPlayers();
+showHeroes();
+showSynergies();
+calculate();
+</script>
+</body>
+</html>
